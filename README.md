@@ -91,6 +91,7 @@ The output image looks like this:
 
 ![ray-tracing](docs/images/README_ray_tracing.png)
 
+Predefined compact objects are already included in the `gravityp.zoo` module.
 For a more detailed explanation, check the Jupyter notebooks in the [Examples](Examples/) folder for details.
 
 ### Intensity profiles and black hole shadows
