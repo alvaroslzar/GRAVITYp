@@ -87,7 +87,7 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     ----------
     b_crits : sequence of float
         Critical impact parameters :math:`b_c = V_{max}^{-1/2}` of the photon
-        spheres, in any order.
+        spheres, in any order. May be empty.
     co : BaseCompactObject
         Compact object defining the geometry.
 
@@ -95,8 +95,9 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     -------
     list of dict
         One dictionary per critical impact parameter, sorted in increasing
-        order of :math:`b_c`. Each one maps the following keys to intervals
-        ``(start, stop)`` of impact parameters:
+        order of :math:`b_c`, so the list is empty if `b_crits` is. Each one
+        maps the following keys to intervals ``(start, stop)`` of impact
+        parameters:
 
         - ``'retro_lensed'``: inner part of the lensed ring.
         - ``'retro_p_ring'``: inner part of the photon ring, up to :math:`b_c`.
@@ -125,6 +126,11 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     consecutive critical impact parameters, from :math:`b \approx 0` for the
     first one up to ``max(b_crits) + 5`` for the last one.
 
+    Only rings around the given critical impact parameters are found. However,
+    :math:`n(b)` can also exceed 3/4 or 5/4 without diverging. To include
+    their light in `gravityp.total_intensity`, sample all the orders over the
+    whole range of impact parameters: ``bs_transfer_list=[bs, bs, bs]``.
+
     Examples
     --------
     >>> import numpy as np
@@ -137,13 +143,16 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     >>> print(np.round(rings[0]['p_ring'], 2))
     [5.2  5.23]
     """
+    b_crits = sorted(b_crits)  # We ensure that they are in increasing order
+    if len(b_crits) == 0:  # There is no photon sphere
+        return []
+
     epsilon = 1e-11  # Maybe toooo small
     max_value = max(b_crits) + 5
 
     def scalar_fun_nturns(b):
         return _compute_nturns_scalar(b, co, **geodesic_kwargs)
 
-    b_crits = sorted(b_crits)  # We ensure that they are in increasing order
     minima = _get_minima(b_crits, epsilon, scalar_fun_nturns)
     rings = []
     for i, b_crit in enumerate(b_crits):
@@ -225,7 +234,8 @@ def compute_optimal_array(bmin: float, bmax: float, rings: list[dict], *,
     -------
     ndarray or list of ndarray
         If `joint` is True, sorted array with all the samples between `bmin`
-        and `bmax`. Otherwise, list ``[bs_direct, bs_lensed, bs_p_ring]``.
+        and `bmax`. Otherwise, list ``[bs_direct, bs_lensed, bs_p_ring]``,
+        where the last two are empty if `rings` is.
 
     Raises
     ------
@@ -259,6 +269,7 @@ def compute_optimal_array(bmin: float, bmax: float, rings: list[dict], *,
 
     bs_direct, bs_lensed, bs_p_ring = (
         np.concatenate([sample(start, stop, p) for start, stop in intervals])
+        if intervals else np.array([])  # No rings
         for intervals, p in zip(_ring_intervals(bmin, bmax, rings, fill), params)
     )
 
