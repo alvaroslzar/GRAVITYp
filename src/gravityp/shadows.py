@@ -98,6 +98,13 @@ def total_intensity(bs: np.ndarray, bs_transfer_list: Sequence[np.ndarray],
     gravityp.compute_optimal_array : Sampling of the transfer functions.
     gravityp.transfer_function : Transfer function of a given order.
 
+    Notes
+    -----
+    Only the orders and impact parameters sampled in `bs_transfer_list`
+    contribute. Orders that no sampled light ray reaches are skipped. See
+    `gravityp.find_rings_list` for objects without a photon sphere, whose rings
+    are not sampled by `gravityp.compute_optimal_array`.
+
     References
     ----------
     .. [1] S. E. Gralla, D. E. Holz and R. M. Wald, "Black hole shadows, photon
@@ -110,6 +117,8 @@ def total_intensity(bs: np.ndarray, bs_transfer_list: Sequence[np.ndarray],
     for order, bb in enumerate(bs_transfer_list):
         points = transfer_function(
             bb, order, co, **geodesic_kwargs)
+        if len(points[0]) == 0:  # No light ray reaches this order
+            continue
         intensity += observed_intensity(bs, *points, emission_model, co)
 
     return intensity
