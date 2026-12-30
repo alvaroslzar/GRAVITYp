@@ -1,11 +1,11 @@
-"""
-GRAVITYp: Python package to study the optical appearance of spherically symmetric
-compact objects in General Relativity.
+"""Optical appearance of spherically symmetric compact objects in General
+Relativity.
 
-Source:    https://github.com/alvaroslzar/GRAVITYp
+Source: https://github.com/alvaroslzar/GRAVITYp
 """
 
-from .utils import *
+from .spacetime import *
+from .metrics import *
 from .geodesic_integration import *
 from .ray_tracing import *
 from .rings import *
@@ -14,33 +14,47 @@ from .emission_models import *
 from .shadows import *
 from .plots import *
 
-import email.utils
-from importlib.metadata import metadata, PackageNotFoundError
+from . import (spacetime, metrics, geodesic_integration, ray_tracing, rings,
+               transfer_functions, emission_models, shadows, plots)
 
-__name__ = "gravityp"
+# Written as `+=` statements so static analysers (e.g. Pylance) can follow them
+__all__ = []
+__all__ += spacetime.__all__
+__all__ += metrics.__all__
+__all__ += geodesic_integration.__all__
+__all__ += ray_tracing.__all__
+__all__ += rings.__all__
+__all__ += transfer_functions.__all__
+__all__ += emission_models.__all__
+__all__ += shadows.__all__
+__all__ += plots.__all__
 
-try:
-    _meta = metadata(__name__)
-    __version__ = _meta.get("Version")
+
+def _package_metadata():
+    """Returns (version, author, email) from the installed package metadata"""
+    # Imported here so they don't leak into the gravityp namespace
+    import email.utils
+    from importlib.metadata import metadata, PackageNotFoundError
+
+    try:
+        meta = metadata("gravityp")
+    except PackageNotFoundError:
+        return None, None, None
 
     # setuptools packs pyproject.toml authors into the 'Author-email' header
-    _author_email_header = _meta.get("Author-email")
+    author_email_header = meta.get("Author-email")
+    if not author_email_header:
+        return meta.get("Version"), meta.get("Author"), None
 
-    if _author_email_header:
-        # Parse header into [("Name", "email@domain.com"), ...]
-        _parsed_contacts = email.utils.getaddresses([_author_email_header])
-        
-        _names = [name for name, _ in _parsed_contacts if name]
-        _emails = [addr for _, addr in _parsed_contacts if addr]
-        
-        # Format as strings so help(gravityp) displays them cleanly
-        __author__ = ", ".join(_names) if _names else _meta.get("Author")
-        __email__ = ", ".join(_emails) if _emails else None
-    else:
-        __author__ = _meta.get("Author")
-        __email__ = None
+    # Parse header into [("Name", "email@domain.com"), ...]
+    contacts = email.utils.getaddresses([author_email_header])
+    names = [name for name, _ in contacts if name]
+    emails = [addr for _, addr in contacts if addr]
 
-except PackageNotFoundError:
-    __version__ = None
-    __author__ = None
-    __email__ = None
+    # Format as strings so help(gravityp) displays them cleanly
+    author = ", ".join(names) if names else meta.get("Author")
+    return meta.get("Version"), author, ", ".join(emails) if emails else None
+
+
+__version__, __author__, __email__ = _package_metadata()
+del _package_metadata

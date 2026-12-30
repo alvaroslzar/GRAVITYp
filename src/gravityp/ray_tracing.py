@@ -1,53 +1,129 @@
-"""This module contains functions for computing the number of intersections
-(a.k.a. order) of a geodesic with the accretion disk.
-"""
+"""Number of turns and order of light rays."""
 
 import numpy as np
+from numpy.typing import ArrayLike
 
+from .spacetime import BaseSpacetime
 from .geodesic_integration import compute_geodesic
 
 
-__all__ = ["compute_nturns_scalar", "compute_nturns", "get_order"]
+__all__ = ["compute_nturns", "get_order"]
 
 
-def compute_nturns_scalar(b, **kwargs):
-    (_,phi) = compute_geodesic(b, **kwargs)
+def _compute_nturns_scalar(b, st: BaseSpacetime, **geodesic_kwargs):
+    """Returns the number of turns of a single light ray"""
+    (_, phi) = compute_geodesic(b, st, **geodesic_kwargs)
     return np.abs(phi[-1])/(2*np.pi)
-                            
-def compute_nturns(bs, **kwargs):
-    return np.array([compute_nturns_scalar(b, **kwargs) for b in np.atleast_1d(bs)])
 
-def get_order(deviation: float, correction: float=0) -> int:
+
+def compute_nturns(bs: ArrayLike, st: BaseSpacetime,
+                   **geodesic_kwargs) -> np.ndarray:
+    r"""Number of turns of light rays with impact parameters `bs`.
+
+    Parameters
+    ----------
+    bs : float or array_like
+        Impact parameters of the light rays, in units of M.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
+
+    Returns
+    -------
+    ndarray
+        Number of turns :math:`n = |\phi|/(2\pi)` of each light ray, where
+        :math:`\phi` is its total deflection. One-dimensional, with one element
+        per impact parameter (also for a scalar `bs`).
+
+    Other Parameters
+    ----------------
+    **geodesic_kwargs
+        Keyword arguments passed to `gravityp.compute_geodesic`, such as
+        `Npoints` or `r0`.
+
+    See Also
+    --------
+    get_order : Order of a light ray from its deflection.
+    gravityp.compute_geodesic : Trajectory of a light ray.
+
+    Examples
+    --------
+    Direct, photon ring and lensed rays of the Schwarzschild black hole:
+
+    >>> import numpy as np
+    >>> from gravityp import Schwarzschild, compute_nturns
+    >>> n = compute_nturns([3., 5.2, 6.], Schwarzschild())
+    >>> print(np.round(n, 2))
+    [0.27 1.56 0.77]
     """
-    Computes the number of turns nturn = deviation/(2*pi) and maps:
-    - n < 3/4 -> 0 (direct image)
-    - 3/4 < n < 5/4 -> 1 (lensed image)
-    - n > 5/4 -> 2 (photon ring)
+    return np.array([_compute_nturns_scalar(b, st, **geodesic_kwargs)
+                     for b in np.atleast_1d(bs)])
+
+
+def get_order(deviation: float) -> int:
+    r"""Order of a light ray from its total deflection.
+
+    The number of turns :math:`n = |\phi|/(2\pi)`, with :math:`\phi` the
+    deflection, is mapped to
+
+    - 0 (direct image) if :math:`n \leq 3/4`,
+    - 1 (lensed image) if :math:`3/4 < n \leq 5/4`,
+    - 2 (photon ring) if :math:`n > 5/4`.
+
+    Parameters
+    ----------
+    deviation : float
+        Total deflection :math:`\phi` of the light ray, in radians. Negative
+        values (rays with ``b < 0``) are also accepted.
+
+    Returns
+    -------
+    int
+        Order of the light ray: 0, 1 or 2.
+
+    Notes
+    -----
+    For a face-on observer, a light ray of order 0 crosses the accretion disk
+    at most once, twice if order 1 and three or more if order 2. This
+    classification into direct, lensed and photon ring images follows [1]_.
+
+    References
+    ----------
+    .. [1] S. E. Gralla, D. E. Holz and R. M. Wald, "Black hole shadows, photon
+       rings, and lensing rings", Phys. Rev. D 100, 024018 (2019),
+       arXiv:1906.00873.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> from gravityp import get_order
+    >>> get_order(np.pi), get_order(2*np.pi), get_order(3*np.pi)
+    (0, 1, 2)
     """
-    nturns = abs(deviation - correction)/(2*np.pi) # We take absolute value for rays with b<0
+    # We take absolute value for rays with b<0
+    nturns = abs(deviation) / (2*np.pi)
     return int(nturns > 0.75) + int(nturns > 1.25)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
 
-    def g_rr(r: float, dummy) -> float:
+    from .spacetime import Spacetime
+
+    def g_rr(r: float | np.ndarray) -> float | np.ndarray:
         """Radial function g^{rr} of the Schwarzschild metric in units of M=1"""
         return 1 - 2./r
 
-    def g_thth(r: float, dummy) -> float:
+    def g_thth(r: float | np.ndarray) -> float | np.ndarray:
         """Areal radius squared g^{theta theta} of the Schwarzschild in units of M=1"""
         return r**2
 
-    # Dictionary codifying Schwarzschild metric and required params
-    Schwarzschild_kwargs = {
-        'r_phs': [3.,],         # Photon sphere at r=3M
-        'inner_edge': 2.,       # Inner edge of disk at horizon r=2M
-        'radial_fun': g_rr,     # Above defined radial function
-        'radial_params': None,  # g_rr has no additional params
-        'areal': g_thth,        # Above defined areal radius squared
-        'areal_params': None,   # g_thth has no additional params
-    }
+    schwarzschild = Spacetime(
+        r_phs=[3.,],        # Photon sphere at r=3M
+        inner_edge=2.,      # Inner edge of disk at horizon r=2M
+        radial=g_rr,        # Above defined radial function
+        areal=g_thth,       # Above defined areal radius squared
+    )
 
-    nturns = compute_nturns_scalar(3, **Schwarzschild_kwargs)
-    order = get_order(nturns)
+    (_, phi) = compute_geodesic(3, schwarzschild)
+    order = get_order(phi[-1])
+    nturns = phi[-1] / (2*np.pi)
     print(f"nturns = {nturns:.2f}. Order = {order}")

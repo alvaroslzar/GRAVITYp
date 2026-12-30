@@ -11,6 +11,8 @@ It was developed to study the optical appearance or *shadow* cast by black holes
 Then, Á. Salazar Cuadros preferred to work on Python seeking faster execution times for simulations and a language better suited for Version Control Systems (VCS), and that's how the Python implementation was born.
 The goal of this open source version is to provide open access to anyone interested in using the package or learning how simulated black hole shadow images are generated.
 
+An open-source application of **GRAVITYp** in Wolfram Language can be found in the [Wolfram Community](https://community.wolfram.com/t/observational-imprints-of-gravastars-from-accretion-disks-and-hot-spots/23597) (Observational imprints of gravastars from accretion disks and hot-spots​ by João Luís Rosa, Daniela S. J. Cordeiro, Caio F. B. Macedo, Francisco S. N. Lobo, Gonzalo Olmo and Diego Rubiera-Garcia​. Wolfram Community, STAFF PICKS, February 15, 2024).
+
 ## Installation
 
 ### From PyPI
@@ -23,18 +25,20 @@ pip install gravityp
 
 ### From source
 
-Alternatively, you can [fork this repository](https://github.com/alvaroslzar/GRAVITYp/fork) and clone it locally in editable mode for research and development
+Alternatively, you can [fork this repository](https://github.com/alvaroslzar/GRAVITYp/fork) and clone it locally and install it in editable mode for research and development
 
 ```bash
 git clone git@github.com:<YOUR_USERNAME>/GRAVITYp.git       # SSH
 git clone https://github.com/<YOUR_USERNAME>/GRAVITYp.git   # HTTPS
 ```
 
-Then, install it together with the optional dependencies required to run the Jupyter notebooks and the Git notebook filter:
+Then, create a virtual environment and install the package together with the dependencies for the Jupyter notebooks and the tests (`--group` requires pip >= 25.1):
 
 ```bash
 cd GRAVITYp
-pip install -e ".[notebooks]"
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[notebooks]" --group test
 ```
 The repository includes a Git filter that removes notebook outputs and metadata when `.ipynb` files are staged.
 Run the setup script once after installing the dependencies:
@@ -46,41 +50,48 @@ bash scripts/setup-nb-filter.sh
 This is stored in `.git/config`, which is local to your clone and is not tracked by Git.
 After this setup, adding a notebook with `git add` strips its outputs and metadata from the staged version while leaving the working copy unchanged.
 
+#### Running the tests
+
+```bash
+pytest                                    # test suite in tests/
+pytest --doctest-modules src/gravityp     # examples in the docstrings
+```
+
 ## Usage
 
 ### Quick example
 
 ```python
 import numpy as np
-from gravityp import make_geodesics_plot
+import matplotlib.pyplot as plt
+from gravityp import Spacetime, make_geodesics_plot
 
-def g_rr(r: float, dummy) -> float:
+def g_rr(r: float) -> float:
     """Radial function g^{rr} of the Schwarzschild metric in units of M=1"""
     return 1 - 2./r
 
-def g_thth(r: float, dummy) -> float:
+def g_thth(r: float) -> float:
     """Areal radius squared g^{theta theta} of the Schwarzschild in units of M=1"""
     return r**2
 
-# Dictionary codifying Schwarzschild metric and required params
-Schwarzschild_kwargs = {
-    'r_phs': [3.,],         # Photon sphere at r=3M
-    'inner_edge': 2.,       # Inner edge of disk at horizon r=2M
-    'radial_fun': g_rr,     # Above defined radial function
-    'radial_params': None,  # g_rr has no additional params
-    'areal': g_thth,        # Above defined areal radius squared
-    'areal_params': None,   # g_thth has no additional params
-}
+schwarzschild = Spacetime(
+    r_phs=[3.,],        # Photon sphere at r=3M
+    inner_edge=2.,      # Inner edge of disk at horizon r=2M
+    radial=g_rr,        # Above defined radial function
+    areal=g_thth,       # Above defined areal radius squared
+)
 
 # Array of impact parameters from 0M to 10M
-impact_parameters = np.arange(0,10,0.2)
-make_geodesics_plot(impact_parameters, figsize=(4,4), **Schwarzschild_kwargs)
+impact_parameters = np.arange(0, 10, 0.2)
+fig, ax = make_geodesics_plot(impact_parameters, schwarzschild, figsize=(4, 4))
+plt.show()
 ```
 
 The output image looks like this:
 
 ![ray-tracing](docs/images/README_ray_tracing.png)
 
+Predefined spacetimes are already included in the `gravityp.metrics` module.
 For a more detailed explanation, check the Jupyter notebooks in the [Examples](Examples/) folder for details.
 
 ### Intensity profiles and black hole shadows
