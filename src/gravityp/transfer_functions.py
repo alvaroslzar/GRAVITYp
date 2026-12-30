@@ -23,7 +23,7 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     Parameters
     ----------
     bb : float or array_like
-        Positive impact parameters of the light rays, in units of M.
+        Non-negative impact parameters of the light rays, in units of M.
     order : int
         Order :math:`m` of the transfer function: 0 (direct), 1 (lensed) or
         2 (photon ring).
@@ -45,6 +45,11 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
         Keyword arguments passed to `gravityp.compute_geodesic`, such as
         `Npoints` or `r0`.
 
+    Raises
+    ------
+    ValueError
+        If any impact parameter is negative.
+
     See Also
     --------
     gravityp.get_order : Order of a light ray from its deflection.
@@ -52,9 +57,9 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     Notes
     -----
     Light rays that do not reach the `order`-th crossing, either because they
-    are deflected too little or captured before, are discarded. So are those
-    with negative impact parameter. The crossing radius is interpolated with a
-    cubic spline of :math:`r(\phi)` along each trajectory.
+    are deflected too little or captured before, are discarded. The crossing
+    radius is interpolated with a cubic spline of :math:`r(\phi)` along each
+    trajectory.
 
     References
     ----------
@@ -74,10 +79,14 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     >>> print(np.round(rbs, 2))
     [2.15 5.08]
     """
+    bb = np.atleast_1d(bb)
+    if np.any(bb < 0):
+        raise ValueError("Impact parameters must be non-negative")
+
     bs = []
     rbs = []
 
-    for b in np.atleast_1d(bb):
+    for b in bb:
         (rr, phi) = compute_geodesic(b, co, **geodesic_kwargs)
 
         if abs(phi[-1]) > (order*np.pi + np.pi/2):
@@ -103,8 +112,8 @@ def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
     Parameters
     ----------
     bmin, bmax : float
-        Initial search interval of impact parameters, in units of M. It must
-        contain the inner shadow edge.
+        Initial search interval of non-negative impact parameters, in units of
+        M. It must contain the inner shadow edge.
     co : BaseCompactObject
         Compact object defining the geometry.
     samples : int, optional
@@ -125,7 +134,8 @@ def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
     Raises
     ------
     ValueError
-        If the edge is not found within 500 iterations.
+        If `bmin` or `bmax` is negative, or if the edge is not found within 500
+        iterations.
 
     See Also
     --------
@@ -151,7 +161,7 @@ def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
         diff = abs(b[1]-b[0])
         if 2*diff < 1e-5:
             break
-        bmin = inner_shadow-diff
+        bmin = max(inner_shadow-diff, 0.)
         bmax = inner_shadow+diff
     if 2*diff < 1e-5:
         return inner_shadow
