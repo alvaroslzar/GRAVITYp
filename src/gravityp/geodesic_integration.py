@@ -1,70 +1,31 @@
-"""This module contains all the functions needed for the geodesic integration
-routine
-"""
+"""Integration of null geodesics (light rays)."""
 
 import numpy as np
 import scipy.integrate as integrate
 import scipy.optimize as optimize
 from bisect import bisect_right
 
-from .utils import to_tuple
+from .spacetime import BaseSpacetime
 
 
-__all__ = [
-    "potential",
-    "get_increasing_maxima",
-    "find_interval",
-    "find_rmin",
-    "geodesic_in",
-    "geodesic_out",
-    "compute_outgoing",
-    "compute_geodesic",
-]
-
-DEFAULT_NPOINTS = 100000  # ODE integration resolution
-DEFAULT_R0 = 1000.0  # Asymptotic boundary for initial conditions
-MINIMUM_R = 1e-6 # Minimum value of r for integration
+__all__ = ["find_rmin", "compute_geodesic"]
 
 
-def potential(r, radial_fun, radial_params, areal, areal_params):
-    """ 
-    Effective potential of a spherically symmetric metric of the form:
+_DEFAULT_NPOINTS = 100000  # ODE integration resolution
+_DEFAULT_R0 = 1000.0  # Asymptotic boundary for initial conditions
+_MINIMUM_R = 1e-6  # Minimum value of r for integration
 
-    ds^2 = - radial_fun(r; radial_params)dt^2 + 1/radial_fun(r; radial_params)dr^2 + areal(r; areal_params)dOmega^2
 
-    Parameters:
-        r (float): radial coordinate of the metric
-        radial_fun (callable): -gtt metric function. Its first argument must be r
-        radial_params (float | tuple): additional parameters for radial_fun
-        areal (callable): areal radius squared.  Its first argument must be r
-        areal_params (float | tuple): additional parameters for areal
-    """
-    return radial_fun(r,*to_tuple(radial_params)) / areal(r,*to_tuple(areal_params))
-    
-def get_increasing_maxima(r_phs, potential):
-    """Returns increasing local maxima of the potential with their photon sphere values"""
-    if len(r_phs) >= 1: # There has to be at least 1 local maximum
-        r_phs = np.array(r_phs)
-        r_phs = np.sort(r_phs)[::-1] # descending order of 
-        photon_sph = r_phs[0].reshape(1,)
-        local_maxima = potential(photon_sph)
-        for r_ph in r_phs:
-            maximum = potential(r_ph)
-            if maximum > local_maxima.max(): # We take increasing local maxima
-                local_maxima = np.append(local_maxima, maximum)
-                photon_sph = np.append(photon_sph, r_ph)
-        return photon_sph[::-1], local_maxima[::-1] # Swap to ascending order of photon_spheres
-    else:
-        return np.array([]), np.array([])
-
-def find_interval(inverse_b2, photon_sph, local_maxima, lower_bound=1e-4, upper_bound=100):
+def _find_interval(inverse_b2, photon_sph, local_maxima, lower_bound=1e-4, upper_bound=100):
     """Returns the bounds (r1,r2) where the rmin is found for a given 1/b^2"""
-    # NOTE: photon_sph and local_maxima have to be ordered by get_increasing_maxima
-    if len(photon_sph)==0 and len(local_maxima)==0: # Case 1: there is no local maximum
+    # NOTE: photon_sph and local_maxima have to be ordered by st.potential_maxima
+    if len(photon_sph) == 0 and len(local_maxima) == 0:  # Case 1: there is no local maximum
         return (lower_bound, upper_bound)
-    if inverse_b2 >= local_maxima[0]: # Case 2: 1/b^2 higher than all local maxima
+    # Case 2: 1/b^2 higher than all local maxima
+    if inverse_b2 >= local_maxima[0]:
         return (lower_bound, photon_sph[0])
-    if inverse_b2 <= local_maxima[-1]: # Case 3: 1/b^2 lower than all local maxima
+    # Case 3: 1/b^2 lower than all local maxima
+    if inverse_b2 <= local_maxima[-1]:
         return (photon_sph[-1], upper_bound)
 
     # Case 4: there are more than 1 local maximum and 1/b^2 lies between two of them
@@ -72,123 +33,166 @@ def find_interval(inverse_b2, photon_sph, local_maxima, lower_bound=1e-4, upper_
     idx = bisect_right(local_maxima, -inverse_b2, key=lambda x: -x)
     return (photon_sph[idx - 1], photon_sph[idx])
 
-def find_rmin(b, r_phs, inner_edge, radial_fun, radial_params, areal, areal_params):
-    """
-    Finds the minimum radius of the trajectory using Brent's method. 
 
-    Parameters:
-        b (float): impact parameter of the photon trajectory
-        r_phs (array): array with the position of photon spheres (maxima) of the potential
-        inner_edge (float): value of the r coordinate of the inner edge (event horizon, throat, etc.)
-        potential (callable): effective potential
+def find_rmin(b: float, st: BaseSpacetime) -> float:
+    """Minimum radius reached by a light ray with impact parameter `b`.
 
-    Returns:
-        i)  If b > bmin, then rmin is found by solving V(r)-1/b^2 = 0
-        ii) If b < bmin, then rmin = inner_edge.
+    Parameters
+    ----------
+    b : float
+        Impact parameter of the light ray, in units of M.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
+
+    Returns
+    -------
+    float
+        Turning point of the ray, i.e. the root of :math:`V(r) = 1/b^2` found
+        with Brent's method, if the ray is scattered. Otherwise the ray is
+        captured and the inner edge `st.inner_edge` is returned.
+
+    See Also
+    --------
+    compute_geodesic : Full trajectory of the light ray.
+    BaseSpacetime.potential : Effective potential :math:`V(r)`.
+
+    Notes
+    -----
+    The root is searched between the photon spheres of
+    `st.potential_maxima` that enclose :math:`1/b^2`. The result is never
+    smaller than `st.inner_edge`, nor than a small positive cutoff (1e-6)
+    that keeps the radial grid of `compute_geodesic` well defined.
+
+    Examples
+    --------
+    >>> from gravityp import Schwarzschild, find_rmin
+    >>> bh = Schwarzschild()
+    >>> print(round(find_rmin(6., bh), 4))  # scattered ray
+    4.4534
+    >>> find_rmin(3., bh)  # captured ray, b < sqrt(27)
+    2.0
     """
-    pot = lambda r: potential(r, radial_fun, radial_params, areal, areal_params) # V(r)
-    photon_sph, local_maxima = get_increasing_maxima(r_phs, pot)
-    bounds = find_interval(1/b**2, photon_sph, local_maxima) # Interval for Brent's method
-    fun = lambda r: pot(r)-1/b**2
-    if fun(bounds[0])*fun(bounds[1]) >= 0: # No root if there is no sign change
+    photon_sph, local_maxima = st.potential_maxima
+    # Interval for Brent's method
+    bounds = _find_interval(1/b**2, photon_sph, local_maxima)
+
+    def fun(r):
+        return st.potential(r)-1/b**2
+    if fun(bounds[0])*fun(bounds[1]) >= 0:  # No root if there is no sign change
         root = 0
     else:
-        root, results = optimize.brentq(fun, *bounds, full_output=True)
-    return max( max(root, inner_edge) , MINIMUM_R )
+        root, _ = optimize.brentq(fun, *bounds, full_output=True)
+    return max(max(root, st.inner_edge), _MINIMUM_R)
 
-def geodesic_in(phi, r, b, radial_fun, radial_params, areal, areal_params):
-    """Expression for dphi/dr in the incoming null geodesic equation"""
-    areal_params = to_tuple(areal_params)
-    radial_params = to_tuple(radial_params)
-    return -( b / np.sqrt(areal(r,*areal_params)) )/np.sqrt( areal(r,*areal_params) - b**2*radial_fun(r,*radial_params) )
 
-def geodesic_out(phi, r, b, radial_fun, radial_params, areal, areal_params):
-    """Expression for dphi/dr in the outgoing null geodesic equation"""
-    areal_params = to_tuple(areal_params)
-    radial_params = to_tuple(radial_params)
-    return +( b / np.sqrt(areal(r,*areal_params)) )/np.sqrt( areal(r,*areal_params) - b**2*radial_fun(r,*radial_params) )
+def _dphi_dr(phi, r, b, st: BaseSpacetime, incoming: bool = True):
+    """Expression for dphi/dr in the null geodesic equation"""
+    R = st.areal(r)  # Store value for single function call
+    sign = -2*int(incoming)+1
+    return sign*(b / np.sqrt(R))/np.sqrt(R - b**2*st.radial(r))
 
-def compute_outgoing(r_phs, inner_edge, rmin) -> bool:
-    """Returns a boolean that tells whether to compute outgoing geodesic after reaching rmin"""
-    compute = False
-    if (len(r_phs)>0): # There is at least 1 photon sphere
-        innermost_photon_sphere = np.array(r_phs).min()
-        if (innermost_photon_sphere < MINIMUM_R):
-            if (rmin > MINIMUM_R):
-                compute = True
-        # if (rmin > inner_edge) and (innermost_photon_sphere > 0): # Probamos con inner_edge mejor
-        else:
-            # print('Hola')
-            if (rmin > inner_edge) and (rmin > MINIMUM_R): # Probamos con inner_edge mejor
-                compute = True
-    else: # There is no photon sphere
-        compute = True
-    return compute
 
-def compute_geodesic(b, r_phs, inner_edge, radial_fun, radial_params, areal, areal_params,
-                     Npoints=DEFAULT_NPOINTS, r0=DEFAULT_R0):
+def _integrator(phi0, rr, b, st: BaseSpacetime, incoming: bool):
+    """Integrates phi(r) over the grid rr, dropping non-finite values"""
+    phi = integrate.odeint(_dphi_dr, phi0, rr, (b, st, incoming)).reshape(-1,)
+    finite = np.isfinite(phi)  # Finite values mask
+    return rr[finite], phi[finite]
+
+
+def _compute_outgoing(r_phs, inner_edge, rmin) -> bool:
+    """Decides whether to compute outgoing geodesic after reaching rmin"""
+    if len(r_phs) == 0:  # There is no photon sphere
+        return True
+    if min(r_phs) < _MINIMUM_R:  # Innermost photon sphere very small
+        return rmin > _MINIMUM_R  # Compute only if rmin is > _MINIMUM_R
+    return (rmin > inner_edge) and (rmin > _MINIMUM_R)
+
+
+def compute_geodesic(b: float, st: BaseSpacetime,
+                     Npoints: int = _DEFAULT_NPOINTS, r0: float = _DEFAULT_R0
+                     ) -> tuple[np.ndarray, np.ndarray]:
+    r"""Trajectory of a light ray with impact parameter `b`.
+
+    The ray is integrated inwards from `r0` down to its minimum radius
+    (see `find_rmin`). If the ray is scattered, the outgoing leg from the
+    minimum radius back to `r0` is integrated as well. Captured rays end at the
+    inner edge of `st`.
+
+    Parameters
+    ----------
+    b : float
+        Impact parameter of the light ray, in units of M.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
+    Npoints : int, optional
+        Number of radial points of each leg, logarithmically spaced. Default
+        is 100000.
+    r0 : float, optional
+        Initial radius, which should lie far from the compact object. Default
+        is 1000.
+
+    Returns
+    -------
+    rr : ndarray
+        Radial coordinate along the trajectory, with ``Npoints`` (captured
+        rays) or ``2*Npoints`` (scattered rays) elements at most.
+    phi : ndarray
+        Azimuthal angle along the trajectory, with the same shape as `rr`.
+        It starts at ``b/r0`` and grows monotonically in absolute value, so
+        ``abs(phi[-1])`` is the total deflection of the ray.
+
+    See Also
+    --------
+    find_rmin : Minimum radius of the light ray.
+    gravityp.compute_nturns : Number of turns of the light rays.
+    gravityp.transfer_function : Radii where light rays cross the disk.
+
+    Notes
+    -----
+    The trajectory is obtained by integrating the orbit equation
+
+    .. math::
+
+        \frac{d\phi}{dr} = \mp \frac{b}{\sqrt{R(r)}\sqrt{R(r) - b^2 A(r)}}
+
+    with ``scipy.integrate.odeint``, where the minus (plus) sign holds along
+    the incoming (outgoing) leg. Points where the integration yields
+    non-finite values, typically next to the turning point, are dropped.
     """
-    Computes the null geodesic trajectory in Schwarzschild spacetime.
-    
-    Integrates the geodesic equations to trace light ray paths. For incoming rays,
-    integrates from r0 down to rmin. For rays escaping to infinity (rmin > 3),
-    also integrates the outgoing trajectory from rmin back to r0.
+    rmin = find_rmin(b, st)
+    # We must ensure rmin > 0 in find_rmin for np.geomspace
+    rr_in = np.geomspace(r0, rmin, Npoints)
 
-    Parameters:
-        b (float): Impact parameter in units of M=1
-        Npoints (int): Number of radial points for integration. Default: DEFAULT_NPOINTS
-        r0 (float): Starting radius. Default: DEFAULT_R0
-    
-    Returns:
-        tuple[np.ndarray, np.ndarray]: (rr, phi) where rr is the radial coordinate 
-            array and phi is the azimuthal angle array along the geodesic
-    """ 
-    rmin = find_rmin(b, r_phs, inner_edge, radial_fun, radial_params, areal, areal_params)
-    rr = np.geomspace(r0, rmin, Npoints) # We must ensure rmin > 0 in find_rmin for np.geomspace
+    # phi0 = b/r0 is a good approximation for r0>>inner_edge
+    rr, phi = _integrator(b/r0, rr_in, b, st, incoming=True)
 
-    phi0 = b/rr[0] # good approximation for r0>>rSch and better than phi0=0
-    phi = integrate.odeint(
-        geodesic_in, phi0, rr, (b,radial_fun,radial_params,areal,areal_params)
-    ).reshape(-1,)
-    phi = phi[np.isfinite(phi)]
-    rr = rr[:len(phi)]
+    if _compute_outgoing(st.r_phs, st.inner_edge, rmin):
+        # Linear approx. for next angle. Required for strict monotonicity!!
+        phi0 = 2*phi[-1]-phi[-2]
+        rr_out, phi_out = _integrator(phi0, rr[::-1], b, st, incoming=False)
+        rr = np.concatenate([rr, rr_out])
+        phi = np.concatenate([phi, phi_out])
 
-    # NOTE: does not work properly with high r0 and low Npoints for outgoing geodesics
-    # FIXME: si len(r_phs)=0, solo integra incoming.
-    if compute_outgoing(r_phs, inner_edge, rmin):
-        rout = rr[::-1]
-        phi0 = 2*phi[-1]-phi[-2] # Linear approx. for next angle. Required for strict monotonicity!!
-        phi_out = integrate.odeint(
-            geodesic_out, phi0, rout, (b,radial_fun,radial_params,areal,areal_params)
-        ).reshape(-1,)
-        phi_out = phi_out[np.isfinite(phi_out)]
-        rout = rout[:len(phi_out)]
-        rr = np.concatenate([rr,rout])
-        phi = np.concatenate([phi,phi_out])
-
-    return (rr,phi)
+    return (rr, phi)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
+    from .spacetime import Spacetime
 
-    def g_rr(r: float, dummy) -> float:
+    def g_rr(r: float | np.ndarray) -> float | np.ndarray:
         """Radial function g^{rr} of the Schwarzschild metric in units of M=1"""
         return 1 - 2./r
 
-    def g_thth(r: float, dummy) -> float:
+    def g_thth(r: float | np.ndarray) -> float | np.ndarray:
         """Areal radius squared g^{theta theta} of the Schwarzschild in units of M=1"""
         return r**2
 
-    # Dictionary codifying Schwarzschild metric and required params
-    Schwarzschild_kwargs = {
-        'r_phs': [3.,],         # Photon sphere at r=3M
-        'inner_edge': 2.,       # Inner edge of disk at horizon r=2M
-        'radial_fun': g_rr,     # Above defined radial function
-        'radial_params': None,  # g_rr has no additional params
-        'areal': g_thth,        # Above defined areal radius squared
-        'areal_params': None,   # g_thth has no additional params
-    }
+    schwarzschild = Spacetime(
+        r_phs=[3.,],        # Photon sphere at r=3M
+        inner_edge=2.,      # Inner edge of disk at horizon r=2M
+        radial=g_rr,        # Above defined radial function
+        areal=g_thth,       # Above defined areal radius squared
+    )
 
-
-    rr, phi = compute_geodesic(3, **Schwarzschild_kwargs)
+    rr, phi = compute_geodesic(3, schwarzschild)
     print(rr, phi)
