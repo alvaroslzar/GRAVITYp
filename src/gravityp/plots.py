@@ -11,7 +11,7 @@ from matplotlib.patches import Circle
 from matplotlib import colors
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 from .geodesic_integration import compute_geodesic
 from .ray_tracing import compute_nturns, get_order
 from .transfer_functions import transfer_function
@@ -98,10 +98,10 @@ def make_metric_function_plot(fun: Callable,
     return fig, ax
 
 
-def _plot_half_graph(ax, bs, co: BaseCompactObject, plot_label=False,
+def _plot_half_graph(ax, bs, st: BaseSpacetime, plot_label=False,
                      **geodesic_kwargs):
     """Auxiliary function for plot_nturns"""
-    nturns = compute_nturns(bs, co, **geodesic_kwargs)
+    nturns = compute_nturns(bs, st, **geodesic_kwargs)
     upper = 1.25
     lower = 0.75
 
@@ -122,7 +122,7 @@ def _plot_half_graph(ax, bs, co: BaseCompactObject, plot_label=False,
 
 
 def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
-                co: BaseCompactObject, figsize: tuple[float, float] = (7, 7),
+                st: BaseSpacetime, figsize: tuple[float, float] = (7, 7),
                 ax: Axes | None = None, **geodesic_kwargs
                 ) -> tuple[Figure, Axes]:
     """Plot the number of turns of light rays against their impact parameter.
@@ -138,8 +138,8 @@ def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
     b_crits : sequence of float
         Critical impact parameters of the photon spheres, in increasing order.
         May be empty.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     figsize : tuple of float, optional
         Size of the new figure, ignored if `ax` is given. Default is (7, 7).
     ax : matplotlib.axes.Axes, optional
@@ -171,11 +171,11 @@ def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
     xtick_labels = [f'{tick}' for tick in xticks]
 
     if len(b_crits) == 0:
-        _plot_half_graph(ax, bs, co, plot_label=True, **geodesic_kwargs)
+        _plot_half_graph(ax, bs, st, plot_label=True, **geodesic_kwargs)
     else:
         # Interval from 0 to first b_crit, plotting labels
         bs_interval = bs[bs <= b_crits[0]]
-        _plot_half_graph(ax, bs_interval, co, plot_label=True,
+        _plot_half_graph(ax, bs_interval, st, plot_label=True,
                          **geodesic_kwargs)
         ax.vlines(b_crits[0], 0, 2, colors='gray',
                   linestyles='dashed', zorder=0)
@@ -189,7 +189,7 @@ def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
         if len(b_crits) > 1:
             for i, b_crit in enumerate(b_crits[1:], start=1):
                 bs_interval = bs[(bs >= b_crits[i-1]) & (bs < b_crit)]
-                _plot_half_graph(ax, bs_interval, co, plot_label=False,
+                _plot_half_graph(ax, bs_interval, st, plot_label=False,
                                  **geodesic_kwargs)
                 ax.vlines(b_crit, 0, 2, colors='gray',
                           linestyles='dashed', zorder=0)
@@ -198,7 +198,7 @@ def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
 
         # Last interval from last b_crit to infinity
         bs_interval = bs[bs >= b_crits[-1]]
-        _plot_half_graph(ax, bs_interval, co,
+        _plot_half_graph(ax, bs_interval, st,
                          plot_label=False, **geodesic_kwargs)
 
     ax.set_xlim(0, 10)
@@ -212,35 +212,35 @@ def plot_nturns(bs: np.ndarray, b_crits: Sequence[float] | np.ndarray,
     return fig, ax
 
 
-def _plot_geodesic(axes, co: BaseCompactObject, rr, phi, color=None):
+def _plot_geodesic(axes, st: BaseSpacetime, rr, phi, color=None):
     """Plots a trajectory, coloured by its order if color is None"""
     # NOTE: the plotted coordinate refers to the areal radius
     if color is None:
         order = get_order(phi[-1])
         color = ['dodgerblue', 'orange', 'red'][order]
 
-    areal_radius = np.sqrt(co.areal(rr))
+    areal_radius = np.sqrt(st.areal(rr))
     trajectory = (areal_radius*np.cos(phi), areal_radius*np.sin(phi))
     axes.plot(*trajectory, color=color, linewidth=0.5, alpha=1)
 
 
-def _plot_BH(axes, co: BaseCompactObject):
+def _plot_BH(axes, st: BaseSpacetime):
     """Draws the inner edge and the photon spheres of the compact object"""
     # NOTE: Within this function, the variable r refers to the areal radius
-    i_edge_kwargs = {'color': 'black', 'fill': (co.inner_edge != 0)}
+    i_edge_kwargs = {'color': 'black', 'fill': (st.inner_edge != 0)}
     p_ring_kwargs = {'color': 'black', 'fill': False}
 
-    r_i_edge = float(np.sqrt(co.areal(co.inner_edge)))
+    r_i_edge = float(np.sqrt(st.areal(st.inner_edge)))
     patch_i_edge = Circle((0, 0), r_i_edge, **i_edge_kwargs, zorder=3)
     axes.add_patch(patch_i_edge)
-    for r_ph in co.r_phs:
-        r_photon = float(np.sqrt(co.areal(r_ph)))
+    for r_ph in st.r_phs:
+        r_photon = float(np.sqrt(st.areal(r_ph)))
         photon_ring = Circle((0, 0), r_photon, linestyle=(
             0, (5, 2)), linewidth=2/3, zorder=3, **p_ring_kwargs)
         axes.add_patch(photon_ring)
 
 
-def make_geodesics_plot(bs_dict: ArrayLike | dict, co: BaseCompactObject,
+def make_geodesics_plot(bs_dict: ArrayLike | dict, st: BaseSpacetime,
                         figsize: tuple[float, float] = (7, 7),
                         ax: Axes | None = None, **geodesic_kwargs
                         ) -> tuple[Figure, Axes]:
@@ -248,7 +248,7 @@ def make_geodesics_plot(bs_dict: ArrayLike | dict, co: BaseCompactObject,
 
     The trajectories are drawn in the plane of motion, taking the areal radius
     :math:`\sqrt{R(r)}` as radial coordinate. The inner edge is drawn as a
-    black disk (an empty circle if ``co.inner_edge == 0``), and the photon
+    black disk (an empty circle if ``st.inner_edge == 0``), and the photon
     spheres as dashed circles.
 
     Parameters
@@ -259,8 +259,8 @@ def make_geodesics_plot(bs_dict: ArrayLike | dict, co: BaseCompactObject,
         dictionary mapping labels to ``(color, bs)`` pairs, to give each group
         of impact parameters its own colour. A None colour colours the group
         by order.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     figsize : tuple of float, optional
         Size of the new figure, ignored if `ax` is given. Default is (7, 7).
     ax : matplotlib.axes.Axes, optional
@@ -295,9 +295,9 @@ def make_geodesics_plot(bs_dict: ArrayLike | dict, co: BaseCompactObject,
         bs_dict = {'label': (None, bs_dict)}  # Cast to dict
     for label, (color, bs) in bs_dict.items():
         for b in np.atleast_1d(bs):
-            coords = compute_geodesic(b, co, **geodesic_kwargs)
-            _plot_geodesic(ax, co, *coords, color)
-    _plot_BH(ax, co)
+            coords = compute_geodesic(b, st, **geodesic_kwargs)
+            _plot_geodesic(ax, st, *coords, color)
+    _plot_BH(ax, st)
 
     ax.set_xlim(-10, 10)
     ax.set_ylim(-10, 10)
@@ -309,20 +309,20 @@ def make_geodesics_plot(bs_dict: ArrayLike | dict, co: BaseCompactObject,
     return fig, ax
 
 
-def _plot_transfer_function(axes, bs, order, co: BaseCompactObject,
+def _plot_transfer_function(axes, bs, order, st: BaseSpacetime,
                             **geodesic_kwargs):
     """Plots the transfer function of the given order"""
     # NOTE: bs in bs_list can also be lists for lensed and photon ring, which
     # will be plotted separately
     order_colors = ['dodgerblue', 'orange', 'red']
     image = ['Direct', 'Lensed', 'Photon ring']
-    points = transfer_function(bs, order, co, **geodesic_kwargs)
+    points = transfer_function(bs, order, st, **geodesic_kwargs)
     axes.plot(*points, color=order_colors[order],
               label=f'{image[order]}', linewidth=1)
 
 
 def make_transfer_function_plot(b_crits: Sequence[float] | np.ndarray,
-                                co: BaseCompactObject, bs_list: Sequence,
+                                st: BaseSpacetime, bs_list: Sequence,
                                 figsize: tuple[float, float] = (7, 7),
                                 ax: Axes | None = None, **geodesic_kwargs
                                 ) -> tuple[Figure, Axes]:
@@ -336,8 +336,8 @@ def make_transfer_function_plot(b_crits: Sequence[float] | np.ndarray,
     ----------
     b_crits : sequence of float
         Critical impact parameters of the photon spheres. Currently unused.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     bs_list : sequence
         Impact parameters sampling the transfer function of each order,
         starting from order 0. For orders 1 and 2, an element can also be a
@@ -374,12 +374,12 @@ def make_transfer_function_plot(b_crits: Sequence[float] | np.ndarray,
     for order, bs in enumerate(bs_list):
         if order == 0:
             _plot_transfer_function(
-                ax, bs, order, co, **geodesic_kwargs)
+                ax, bs, order, st, **geodesic_kwargs)
         else:
             bs_rings = bs if isinstance(bs, (list, tuple)) else [bs]
             for bs_ring in bs_rings:
                 _plot_transfer_function(
-                    ax, bs_ring, order, co, **geodesic_kwargs)
+                    ax, bs_ring, order, st, **geodesic_kwargs)
 
     xticks = [i for i in range(0, 11, 2)]
     xticklabels = [f'{t}' for t in xticks]
@@ -474,7 +474,7 @@ def plot_emission_model(rs: np.ndarray, emission_model: Callable,
 
 def plot_observed_intensity(bs: np.ndarray,
                             bs_transfer_list: Sequence[np.ndarray],
-                            emission_model: Callable, co: BaseCompactObject,
+                            emission_model: Callable, st: BaseSpacetime,
                             figsize: tuple[float, float] = (7, 7),
                             ax: Axes | None = None,
                             y_range: tuple[float, float] | None = None,
@@ -492,8 +492,8 @@ def plot_observed_intensity(bs: np.ndarray,
         ``compute_optimal_array(..., joint=False, fill=True)``.
     emission_model : callable
         Emitted intensity :math:`I_{em}(r)`, taking an ndarray of radii.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     figsize : tuple of float, optional
         Size of the new figure, ignored if `ax` is given. Default is (7, 7).
     ax : matplotlib.axes.Axes, optional
@@ -521,7 +521,7 @@ def plot_observed_intensity(bs: np.ndarray,
     make_shadow_plot : Image of the compact object.
     """
     fig, ax = _get_fig_ax(ax, figsize)
-    ax.plot(bs, total_intensity(bs, bs_transfer_list, emission_model, co,
+    ax.plot(bs, total_intensity(bs, bs_transfer_list, emission_model, st,
                                 **geodesic_kwargs),
             label=r'$I_{\mathrm{ob}}/I_0$')
 
@@ -555,7 +555,7 @@ def _plot_colorbar(fig, ax, im):
 
 
 def make_shadow_plot(bs_transfer_list: Sequence[np.ndarray],
-                     emission_model: Callable, co: BaseCompactObject,
+                     emission_model: Callable, st: BaseSpacetime,
                      figsize: tuple[float, float] = (7, 7),
                      ax: Axes | None = None,
                      y_range: tuple[float, float] | None = None,
@@ -574,8 +574,8 @@ def make_shadow_plot(bs_transfer_list: Sequence[np.ndarray],
         ``compute_optimal_array(..., joint=False, fill=True)``.
     emission_model : callable
         Emitted intensity :math:`I_{em}(r)`, taking an ndarray of radii.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     figsize : tuple of float, optional
         Size of the new figure, ignored if `ax` is given. Default is (7, 7).
     ax : matplotlib.axes.Axes, optional
@@ -606,7 +606,7 @@ def make_shadow_plot(bs_transfer_list: Sequence[np.ndarray],
     """
 
     Z = compute_points(bs_transfer_list, emission_model,
-                       co, Npixels, **geodesic_kwargs)
+                       st, Npixels, **geodesic_kwargs)
 
     fig, ax = _get_fig_ax(ax, figsize)
     vmin, vmax = y_range if y_range is not None else (None, None)

@@ -110,7 +110,7 @@ def intensity_at_inner_edge(r: np.ndarray, inner_edge: float
     r : ndarray
         Radial coordinate.
     inner_edge : float
-        Radius :math:`r_{in}` of the inner edge, e.g. ``co.inner_edge``.
+        Radius :math:`r_{in}` of the inner edge, e.g. ``st.inner_edge``.
 
     Returns
     -------

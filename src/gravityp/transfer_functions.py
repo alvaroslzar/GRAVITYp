@@ -4,14 +4,14 @@ import numpy as np
 from numpy.typing import ArrayLike
 from scipy.interpolate import CubicSpline
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 from .geodesic_integration import compute_geodesic
 
 
 __all__ = ["transfer_function", "compute_inner_shadow"]
 
 
-def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
+def transfer_function(bb: ArrayLike, order: int, st: BaseSpacetime,
                       **geodesic_kwargs) -> tuple[np.ndarray, np.ndarray]:
     r"""Coordinate :math:`r` where geodesics hit the disk the (order+1)-th time.
 
@@ -27,8 +27,8 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     order : int
         Order :math:`m` of the transfer function: 0 (direct), 1 (lensed) or
         2 (photon ring).
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
 
     Returns
     -------
@@ -87,7 +87,7 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     rbs = []
 
     for b in bb:
-        (rr, phi) = compute_geodesic(b, co, **geodesic_kwargs)
+        (rr, phi) = compute_geodesic(b, st, **geodesic_kwargs)
 
         if abs(phi[-1]) > (order*np.pi + np.pi/2):
             try:
@@ -101,7 +101,7 @@ def transfer_function(bb: ArrayLike, order: int, co: BaseCompactObject,
     return (np.array(bs), np.array(rbs))
 
 
-def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
+def compute_inner_shadow(bmin: float, bmax: float, st: BaseSpacetime,
                          samples: int = 10, **geodesic_kwargs) -> float:
     """Smallest impact parameter of the light rays crossing the accretion disk.
 
@@ -114,8 +114,8 @@ def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
     bmin, bmax : float
         Initial search interval of non-negative impact parameters, in units of
         M. It must contain the inner shadow edge.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     samples : int, optional
         Number of impact parameters sampled in each iteration, at least 4 so
         that the search interval shrinks. Default is 10.
@@ -156,7 +156,7 @@ def compute_inner_shadow(bmin: float, bmax: float, co: BaseCompactObject,
     maxiters = 500
     for i in range(maxiters):
         bs = np.linspace(bmin, bmax, samples)
-        (b, _) = transfer_function(bs, order=0, co=co, **geodesic_kwargs)
+        (b, _) = transfer_function(bs, order=0, st=st, **geodesic_kwargs)
         inner_shadow = b[0]
         diff = abs(b[1]-b[0])
         if 2*diff < 1e-5:
