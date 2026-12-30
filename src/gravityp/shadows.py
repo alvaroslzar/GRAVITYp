@@ -3,21 +3,21 @@
 import numpy as np
 from collections.abc import Callable, Sequence
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 from .transfer_functions import transfer_function
 
 
 __all__ = ["observed_intensity", "total_intensity", "compute_points"]
 
 
-def _redshift(r, co: BaseCompactObject):
+def _redshift(r, st: BaseSpacetime):
     """Gravitational redshift factor sqrt(A(r)) of static emitters"""
-    return np.sqrt(co.radial(r))
+    return np.sqrt(st.radial(r))
 
 
 def observed_intensity(eval_points: np.ndarray, bs: np.ndarray,
                        rbs: np.ndarray, emission_model: Callable,
-                       co: BaseCompactObject) -> np.ndarray:
+                       st: BaseSpacetime) -> np.ndarray:
     r"""Observed intensity contributed by a single transfer function.
 
     The intensity emitted at the crossing radii :math:`r_m(b)` is redshifted
@@ -35,8 +35,8 @@ def observed_intensity(eval_points: np.ndarray, bs: np.ndarray,
         by `gravityp.transfer_function`.
     emission_model : callable
         Emitted intensity :math:`I_{em}(r)`, taking an ndarray of radii.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
 
     Returns
     -------
@@ -48,12 +48,12 @@ def observed_intensity(eval_points: np.ndarray, bs: np.ndarray,
     --------
     total_intensity : Observed intensity summed over all orders.
     """
-    intensity = emission_model(rbs)*_redshift(rbs, co)**4
+    intensity = emission_model(rbs)*_redshift(rbs, st)**4
     return np.interp(eval_points, bs, intensity, left=0, right=0)
 
 
 def total_intensity(bs: np.ndarray, bs_transfer_list: Sequence[np.ndarray],
-                    emission_model: Callable, co: BaseCompactObject,
+                    emission_model: Callable, st: BaseSpacetime,
                     **geodesic_kwargs) -> np.ndarray:
     r"""Observed intensity profile of a face-on accretion disk.
 
@@ -78,8 +78,8 @@ def total_intensity(bs: np.ndarray, bs_transfer_list: Sequence[np.ndarray],
         ``compute_optimal_array(..., joint=False, fill=True)``.
     emission_model : callable
         Emitted intensity :math:`I_{em}(r)`, taking an ndarray of radii.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
 
     Returns
     -------
@@ -116,16 +116,16 @@ def total_intensity(bs: np.ndarray, bs_transfer_list: Sequence[np.ndarray],
 
     for order, bb in enumerate(bs_transfer_list):
         points = transfer_function(
-            bb, order, co, **geodesic_kwargs)
+            bb, order, st, **geodesic_kwargs)
         if len(points[0]) == 0:  # No light ray reaches this order
             continue
-        intensity += observed_intensity(bs, *points, emission_model, co)
+        intensity += observed_intensity(bs, *points, emission_model, st)
 
     return intensity
 
 
 def compute_points(bs_transfer_list: Sequence[np.ndarray],
-                   emission_model: Callable, co: BaseCompactObject,
+                   emission_model: Callable, st: BaseSpacetime,
                    Npixels: float, **geodesic_kwargs) -> np.ndarray:
     r"""Observed intensity on the observer's screen.
 
@@ -141,8 +141,8 @@ def compute_points(bs_transfer_list: Sequence[np.ndarray],
         ``compute_optimal_array(..., joint=False, fill=True)``.
     emission_model : callable
         Emitted intensity :math:`I_{em}(r)`, taking an ndarray of radii.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
     Npixels : int or float
         Total number of pixels. The grid has ``int(sqrt(Npixels))`` pixels
         per side.
@@ -169,5 +169,5 @@ def compute_points(bs_transfer_list: Sequence[np.ndarray],
     y = np.linspace(-10, 10, np.sqrt(Npixels).astype(int))
     X, Y = np.meshgrid(x, y)
     B = np.sqrt(X**2 + Y**2)
-    return total_intensity(B, bs_transfer_list, emission_model, co,
+    return total_intensity(B, bs_transfer_list, emission_model, st,
                            **geodesic_kwargs)

@@ -1,4 +1,4 @@
-"""Base classes for static, spherically symmetric compact objects."""
+"""Base classes for static, spherically symmetric spacetimes."""
 
 import numpy as np
 from abc import ABC, abstractmethod
@@ -6,7 +6,7 @@ from collections.abc import Iterable, Callable, Mapping
 from functools import cached_property, partial
 
 
-__all__ = ["BaseCompactObject", "CompactObject"]
+__all__ = ["BaseSpacetime", "Spacetime"]
 
 
 def _get_increasing_maxima(r_phs, potential):
@@ -27,8 +27,8 @@ def _get_increasing_maxima(r_phs, potential):
         return np.array([]), np.array([])
 
 
-class BaseCompactObject(ABC):
-    r"""Abstract static, spherically symmetric compact object.
+class BaseSpacetime(ABC):
+    r"""Abstract static, spherically symmetric spacetime.
 
     The geometry is described by the line element
 
@@ -51,8 +51,8 @@ class BaseCompactObject(ABC):
 
     See Also
     --------
-    CompactObject : Compact object built from user-supplied functions.
-    gravityp.zoo : Predefined compact objects.
+    Spacetime : Spacetime built from user-supplied functions.
+    gravityp.metrics : Predefined spacetimes.
 
     Notes
     -----
@@ -64,8 +64,8 @@ class BaseCompactObject(ABC):
     Reissner-Nordström black hole with charge `Q`, in units of M=1:
 
     >>> import numpy as np
-    >>> from gravityp import BaseCompactObject
-    >>> class ReissnerNordstrom(BaseCompactObject):
+    >>> from gravityp import BaseSpacetime
+    >>> class ReissnerNordstrom(BaseSpacetime):
     ...     def __init__(self, Q):
     ...         super().__init__(
     ...             r_phs=[(3 + np.sqrt(9 - 8*Q**2)) / 2],
@@ -159,8 +159,8 @@ class BaseCompactObject(ABC):
         return photon_sph, local_maxima
 
 
-class CompactObject(BaseCompactObject):
-    """Compact object defined from user-supplied metric functions.
+class Spacetime(BaseSpacetime):
+    """Spacetime defined from user-supplied metric functions.
 
     The additional parameters of `radial` and `areal` are bound by keyword at
     construction, so the resulting methods only take the radial coordinate.
@@ -186,7 +186,7 @@ class CompactObject(BaseCompactObject):
 
     See Also
     --------
-    BaseCompactObject : Abstract interface, to subclass instead.
+    BaseSpacetime : Abstract interface, to subclass instead.
 
     Notes
     -----
@@ -197,10 +197,10 @@ class CompactObject(BaseCompactObject):
     --------
     Reissner-Nordström black hole with mass `M` and charge `Q`:
 
-    >>> from gravityp import CompactObject
+    >>> from gravityp import Spacetime
     >>> def rn(r, M, Q):
     ...     return 1 - 2*M/r + Q**2/r**2
-    >>> bh = CompactObject(
+    >>> bh = Spacetime(
     ...     r_phs=[2.82], inner_edge=1.87,
     ...     radial=rn, radial_params={'M': 1., 'Q': 0.5},
     ...     areal=lambda r: r**2,

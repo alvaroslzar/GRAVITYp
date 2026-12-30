@@ -1,5 +1,5 @@
 import numpy as np
-from gravityp import CompactObject
+from gravityp import Spacetime
 from gravityp import intensity_at_inner_edge, compute_optimal_array, find_rings_list
 from gravityp import plot_emission_model, plot_observed_intensity, make_shadow_plot
 
@@ -14,7 +14,7 @@ def g_thth(r: float) -> float:
     return r**2
 
 
-schw = CompactObject(
+schw = Spacetime(
     r_phs=[3.,],        # Photon sphere at r=3M
     inner_edge=2.,      # Inner edge of disk at horizon r=2M
     radial=g_rr,        # Above defined radial function

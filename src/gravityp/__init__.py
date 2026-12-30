@@ -4,8 +4,8 @@ Relativity.
 Source: https://github.com/alvaroslzar/GRAVITYp
 """
 
-from .compact_object import *
-from .zoo import *
+from .spacetime import *
+from .metrics import *
 from .geodesic_integration import *
 from .ray_tracing import *
 from .rings import *
@@ -14,13 +14,13 @@ from .emission_models import *
 from .shadows import *
 from .plots import *
 
-from . import (compact_object, zoo, geodesic_integration, ray_tracing, rings,
+from . import (spacetime, metrics, geodesic_integration, ray_tracing, rings,
                transfer_functions, emission_models, shadows, plots)
 
 # Written as `+=` statements so static analysers (e.g. Pylance) can follow them
 __all__ = []
-__all__ += compact_object.__all__
-__all__ += zoo.__all__
+__all__ += spacetime.__all__
+__all__ += metrics.__all__
 __all__ += geodesic_integration.__all__
 __all__ += ray_tracing.__all__
 __all__ += rings.__all__

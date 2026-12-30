@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from gravityp import CompactObject, make_geodesics_plot
+from gravityp import Spacetime, make_geodesics_plot
 
 
 def g_rr(r: float) -> float:
@@ -13,7 +13,7 @@ def g_thth(r: float) -> float:
     return r**2
 
 
-schwarzschild = CompactObject(
+schwarzschild = Spacetime(
     r_phs=[3.,],        # Photon sphere at r=3M
     inner_edge=2.,      # Inner edge of disk at horizon r=2M
     radial=g_rr,        # Above defined radial function

@@ -5,7 +5,7 @@ import scipy.optimize as optimize
 from collections.abc import Iterable, Sequence
 from typing import Literal, overload
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 from .ray_tracing import _compute_nturns_scalar
 
 __all__ = ["find_rings_list", "compute_optimal_array"]
@@ -74,7 +74,7 @@ def _get_minima(b_crits, epsilon, scalar_fun_nturns):
     return minima
 
 
-def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
+def find_rings_list(b_crits: Iterable[float], st: BaseSpacetime,
                     **geodesic_kwargs) -> list[dict]:
     r"""Intervals of impact parameters of the lensed and photon rings.
 
@@ -88,8 +88,8 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     b_crits : sequence of float
         Critical impact parameters :math:`b_c = V_{max}^{-1/2}` of the photon
         spheres, in any order. May be empty.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
 
     Returns
     -------
@@ -151,7 +151,7 @@ def find_rings_list(b_crits: Iterable[float], co: BaseCompactObject,
     max_value = max(b_crits) + 5
 
     def scalar_fun_nturns(b):
-        return _compute_nturns_scalar(b, co, **geodesic_kwargs)
+        return _compute_nturns_scalar(b, st, **geodesic_kwargs)
 
     minima = _get_minima(b_crits, epsilon, scalar_fun_nturns)
     rings = []

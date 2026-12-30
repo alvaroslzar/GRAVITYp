@@ -6,7 +6,7 @@ Only breaking changes are listed. For the rest, see the [releases](https://githu
 
 ### Breaking changes
 
-- The geometry is passed as a single `CompactObject`, instead of the keyword arguments.
+- The geometry is passed as a single `Spacetime`, instead of the keyword arguments.
 - `compute_optimal_array_steps` and `compute_optimal_array_Npoints` are merged into `compute_optimal_array`.
 - The argument `Npoints` of `compute_inner_shadow` is now `samples`.
 - Plotting functions return `(fig, ax)` and no longer call `plt.show()`. Their `savepath` argument is removed.
@@ -16,7 +16,7 @@ Only breaking changes are listed. For the rest, see the [releases](https://githu
 
 ### Migration from 0.1.x
 
-**Geometry.** Define a `CompactObject`, or use a predefined one such as `Schwarzschild()`, and pass it where the dictionary was:
+**Geometry.** Define a `Spacetime`, or use a predefined one such as `Schwarzschild()`, and pass it where the dictionary was:
 
 ```python
 # Before
@@ -41,13 +41,13 @@ def g_rr(r, M):
 def g_thth(r):                      # No dummy argument
     return r**2
 
-co = CompactObject(
+st = Spacetime(
     r_phs=[3.], inner_edge=2.,
     radial=g_rr, radial_params={'M': 1.},  # Passed by name
     areal=g_thth,
 )
-rr, phi = compute_geodesic(6., co)
-rings = find_rings_list([27**0.5], co)
+rr, phi = compute_geodesic(6., st)
+rings = find_rings_list([27**0.5], st)
 ```
 
 **Plots.** Show or save the figure yourself:
@@ -57,7 +57,7 @@ rings = find_rings_list([27**0.5], co)
 make_geodesics_plot(bs, **kwargs, savepath='rays.png')
 
 # After
-fig, ax = make_geodesics_plot(bs, co)
+fig, ax = make_geodesics_plot(bs, st)
 fig.savefig('rays.png')
 plt.show()
 ```
@@ -68,10 +68,10 @@ plt.show()
 |---|---|
 | `compute_optimal_array_steps(bmin, bmax, rings)` | `compute_optimal_array(bmin, bmax, rings, steps=(0.1, 0.01, 0.001))` |
 | `compute_optimal_array_Npoints(bmin, bmax, rings)` | `compute_optimal_array(bmin, bmax, rings, Npoints=100)` |
-| `compute_inner_shadow(bmin, bmax, Npoints=10, **kwargs)` | `compute_inner_shadow(bmin, bmax, co, samples=10)` |
-| `compute_nturns_scalar(b, **kwargs)` | `compute_nturns(b, co)[0]` |
-| `potential(r, ...)` | `co.potential(r)` |
-| `get_increasing_maxima(r_phs, potential)` | `co.potential_maxima` |
-| `redshift(r, radial_fun, radial_params)` | `np.sqrt(co.radial(r))` |
+| `compute_inner_shadow(bmin, bmax, Npoints=10, **kwargs)` | `compute_inner_shadow(bmin, bmax, st, samples=10)` |
+| `compute_nturns_scalar(b, **kwargs)` | `compute_nturns(b, st)[0]` |
+| `potential(r, ...)` | `st.potential(r)` |
+| `get_increasing_maxima(r_phs, potential)` | `st.potential_maxima` |
+| `redshift(r, radial_fun, radial_params)` | `np.sqrt(st.radial(r))` |
 
 [0.2.0]: https://github.com/alvaroslzar/GRAVITYp/compare/v0.1.3...v0.2.0

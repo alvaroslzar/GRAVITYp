@@ -3,20 +3,20 @@
 import numpy as np
 from numpy.typing import ArrayLike
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 from .geodesic_integration import compute_geodesic
 
 
 __all__ = ["compute_nturns", "get_order"]
 
 
-def _compute_nturns_scalar(b, co: BaseCompactObject, **geodesic_kwargs):
+def _compute_nturns_scalar(b, st: BaseSpacetime, **geodesic_kwargs):
     """Returns the number of turns of a single light ray"""
-    (_, phi) = compute_geodesic(b, co, **geodesic_kwargs)
+    (_, phi) = compute_geodesic(b, st, **geodesic_kwargs)
     return np.abs(phi[-1])/(2*np.pi)
 
 
-def compute_nturns(bs: ArrayLike, co: BaseCompactObject,
+def compute_nturns(bs: ArrayLike, st: BaseSpacetime,
                    **geodesic_kwargs) -> np.ndarray:
     r"""Number of turns of light rays with impact parameters `bs`.
 
@@ -24,8 +24,8 @@ def compute_nturns(bs: ArrayLike, co: BaseCompactObject,
     ----------
     bs : float or array_like
         Impact parameters of the light rays, in units of M.
-    co : BaseCompactObject
-        Compact object defining the geometry.
+    st : BaseSpacetime
+        Spacetime defining the geometry.
 
     Returns
     -------
@@ -55,7 +55,7 @@ def compute_nturns(bs: ArrayLike, co: BaseCompactObject,
     >>> print(np.round(n, 2))
     [0.27 1.56 0.77]
     """
-    return np.array([_compute_nturns_scalar(b, co, **geodesic_kwargs)
+    return np.array([_compute_nturns_scalar(b, st, **geodesic_kwargs)
                      for b in np.atleast_1d(bs)])
 
 
@@ -106,7 +106,7 @@ def get_order(deviation: float) -> int:
 
 if __name__ == "__main__":
 
-    from .compact_object import CompactObject
+    from .spacetime import Spacetime
 
     def g_rr(r: float | np.ndarray) -> float | np.ndarray:
         """Radial function g^{rr} of the Schwarzschild metric in units of M=1"""
@@ -116,7 +116,7 @@ if __name__ == "__main__":
         """Areal radius squared g^{theta theta} of the Schwarzschild in units of M=1"""
         return r**2
 
-    schwarzschild = CompactObject(
+    schwarzschild = Spacetime(
         r_phs=[3.,],        # Photon sphere at r=3M
         inner_edge=2.,      # Inner edge of disk at horizon r=2M
         radial=g_rr,        # Above defined radial function

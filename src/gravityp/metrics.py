@@ -1,17 +1,17 @@
-"""Predefined compact objects."""
+"""Predefined spacetimes."""
 
 import numpy as np
 import scipy.optimize as optimize
 
 from typing import cast
 
-from .compact_object import BaseCompactObject
+from .spacetime import BaseSpacetime
 
 
 __all__ = ["Schwarzschild", "SimpsonVisser", "BardeenBH", "BardeenBB"]
 
 
-class Schwarzschild(BaseCompactObject):
+class Schwarzschild(BaseSpacetime):
     r"""Schwarzschild black hole, in units of M=1.
 
     The metric functions are
@@ -26,7 +26,7 @@ class Schwarzschild(BaseCompactObject):
 
     See Also
     --------
-    BaseCompactObject : Interface implemented by this class.
+    BaseSpacetime : Interface implemented by this class.
     """
 
     def __init__(self) -> None:
@@ -42,7 +42,7 @@ class Schwarzschild(BaseCompactObject):
         return r**2
 
 
-class SimpsonVisser(BaseCompactObject):
+class SimpsonVisser(BaseSpacetime):
     r"""Simpson-Visser geometry, in units of M=1.
 
     Regular geometry for :math:`a > 0`, with metric functions
@@ -129,7 +129,7 @@ def _general_cubic_root(a: float, b: float, c: float, d: float) -> float:
     return t - b/(3*a)
     
 
-class BardeenBH(BaseCompactObject):
+class BardeenBH(BaseSpacetime):
     r"""Non-rotating Bardeen regular black hole, in units of M=1.
 
     The metric functions are
@@ -225,7 +225,7 @@ class BardeenBH(BaseCompactObject):
         return r**2
 
 
-class BardeenBB(BaseCompactObject):
+class BardeenBB(BaseSpacetime):
     r"""Non-rotating Bardeen-like *black bounce*, in units of M=1.
 
     The metric functions are

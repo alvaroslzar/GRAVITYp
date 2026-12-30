@@ -64,7 +64,7 @@ pytest --doctest-modules src/gravityp     # examples in the docstrings
 ```python
 import numpy as np
 import matplotlib.pyplot as plt
-from gravityp import CompactObject, make_geodesics_plot
+from gravityp import Spacetime, make_geodesics_plot
 
 def g_rr(r: float) -> float:
     """Radial function g^{rr} of the Schwarzschild metric in units of M=1"""
@@ -74,7 +74,7 @@ def g_thth(r: float) -> float:
     """Areal radius squared g^{theta theta} of the Schwarzschild in units of M=1"""
     return r**2
 
-schwarzschild = CompactObject(
+schwarzschild = Spacetime(
     r_phs=[3.,],        # Photon sphere at r=3M
     inner_edge=2.,      # Inner edge of disk at horizon r=2M
     radial=g_rr,        # Above defined radial function
@@ -91,7 +91,7 @@ The output image looks like this:
 
 ![ray-tracing](docs/images/README_ray_tracing.png)
 
-Predefined compact objects are already included in the `gravityp.zoo` module.
+Predefined spacetimes are already included in the `gravityp.metrics` module.
 For a more detailed explanation, check the Jupyter notebooks in the [Examples](Examples/) folder for details.
 
 ### Intensity profiles and black hole shadows
